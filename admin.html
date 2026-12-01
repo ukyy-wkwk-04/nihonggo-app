@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Admin Panel — Nihonggo</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Playfair+Display:wght@700;800;900&display=swap" rel="stylesheet"/>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+<style>
+  :root{
+    --bg:#0f172a; --card:#1e293b; --surface:#0d2818; --hover:#134e2c;
+    --border:rgba(16,185,129,.20); --em:#10b981; --em-d:#059669; --em-s:rgba(16,185,129,.12);
+    --rose:#f43f5e; --rose-s:rgba(244,63,94,.11); --ink:#e2e8f0; --ink-dim:#94a3b8;
+    --fb:'DM Sans',sans-serif; --fd:'Playfair Display',serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--bg); color:var(--ink); font-family:var(--fb);
+    min-height:100vh; padding:32px 20px;
+  }
+  .wrap{max-width:960px;margin:0 auto;}
+
+  /* ---- Login gate ---- */
+  #gate{
+    min-height:70vh; display:flex; align-items:center; justify-content:center;
+    flex-direction:column; gap:18px; text-align:center;
+  }
+  #gate h1{font-family:var(--fd); font-size:28px; margin:0; letter-spacing:.01em;}
+  #gate p{color:var(--ink-dim); margin:0; max-width:380px; font-size:14px; line-height:1.6;}
+  .btn{
+    font-family:var(--fb); font-size:15px; font-weight:600; cursor:pointer;
+    border:none; border-radius:10px; padding:12px 22px; transition:transform .15s ease, box-shadow .15s ease;
+  }
+  .btn-primary{background:var(--em); color:#06291d;}
+  .btn-primary:hover{transform:translateY(-1px); box-shadow:0 8px 24px var(--em-s);}
+  .btn-ghost{background:transparent; color:var(--ink-dim); border:1px solid var(--border);}
+  .btn-ghost:hover{color:var(--ink); border-color:var(--em);}
+  .denied{color:var(--rose); font-size:14px; max-width:340px;}
+
+  /* ---- Dashboard ---- */
+  #dash{display:none;}
+  header.top{
+    display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:14px;
+    margin-bottom:28px; padding-bottom:20px; border-bottom:1px solid var(--border);
+  }
+  header.top h1{font-family:var(--fd); font-size:26px; margin:0;}
+  header.top .who{font-size:13px; color:var(--ink-dim);}
+  .stats{display:flex; gap:14px; margin-bottom:22px; flex-wrap:wrap;}
+  .stat{
+    background:var(--card); border:1px solid var(--border); border-radius:12px;
+    padding:16px 20px; min-width:130px;
+  }
+  .stat .n{font-family:var(--fd); font-size:26px; color:var(--em); display:block;}
+  .stat .l{font-size:12px; color:var(--ink-dim); text-transform:uppercase; letter-spacing:.05em;}
+
+  .search{
+    width:100%; padding:11px 14px; border-radius:10px; border:1px solid var(--border);
+    background:var(--card); color:var(--ink); font-family:var(--fb); font-size:14px;
+    margin-bottom:18px;
+  }
+  .search::placeholder{color:var(--ink-dim);}
+  .search:focus{outline:none; border-color:var(--em);}
+
+  .tablewrap{overflow-x:auto; border:1px solid var(--border); border-radius:12px;}
+  table{width:100%; border-collapse:collapse; min-width:620px;}
+  th{
+    text-align:left; font-size:11px; text-transform:uppercase; letter-spacing:.06em;
+    color:var(--ink-dim); padding:12px 16px; background:var(--surface);
+    border-bottom:1px solid var(--border); position:sticky; top:0;
+  }
+  td{padding:12px 16px; font-size:14px; border-bottom:1px solid var(--border); vertical-align:middle;}
+  tr:last-child td{border-bottom:none;}
+  tr:hover td{background:rgba(16,185,129,.04);}
+  .u-name{font-weight:600;}
+  .u-email{color:var(--ink-dim); font-size:12px;}
+  .badge{
+    display:inline-block; font-size:12px; font-weight:600; padding:4px 10px; border-radius:999px;
+  }
+  .badge.on{background:var(--em-s); color:var(--em);}
+  .badge.off{background:rgba(148,163,184,.12); color:var(--ink-dim);}
+  .toggle-btn{
+    font-family:var(--fb); font-size:12px; font-weight:600; padding:7px 14px; border-radius:8px;
+    border:1px solid var(--border); background:transparent; color:var(--ink); cursor:pointer;
+  }
+  .toggle-btn.off-action{color:var(--em); border-color:var(--em);}
+  .toggle-btn.on-action{color:var(--rose); border-color:var(--rose);}
+  .empty, .loading{text-align:center; color:var(--ink-dim); padding:40px 0; font-size:14px;}
+  footer.sign{margin-top:22px; text-align:right;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div id="gate">
+    <h1>Admin Panel</h1>
+    <p>Khusus buat pengelola Nihonggo — masuk pakai akun Google admin buat liat & atur status premium user.</p>
+    <button class="btn btn-primary" id="btnLogin">Masuk dengan Google</button>
+    <p id="deniedMsg" class="denied" style="display:none;"></p>
+  </div>
+
+  <div id="dash">
+    <header class="top">
+      <h1>Nihonggo — Admin Panel</h1>
+      <span class="who" id="whoami"></span>
+    </header>
+
+    <div class="stats">
+      <div class="stat"><span class="n" id="statTotal">—</span><span class="l">Total user</span></div>
+      <div class="stat"><span class="n" id="statPremium">—</span><span class="l">Premium</span></div>
+      <div class="stat"><span class="n" id="statFree">—</span><span class="l">Free</span></div>
+    </div>
+
+    <input type="text" class="search" id="search" placeholder="Cari nama atau email..."/>
+
+    <div class="tablewrap">
+      <table>
+        <thead>
+          <tr>
+            <th>User</th>
+            <th>Terakhir aktif</th>
+            <th>Bergabung</th>
+            <th>Status</th>
+            <th>Aksi</th>
+          </tr>
+        </thead>
+        <tbody id="rows">
+          <tr><td colspan="5" class="loading">Memuat data user...</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <footer class="sign">
+      <button class="btn btn-ghost" id="btnLogout">Keluar</button>
+    </footer>
+  </div>
+
+</div>
+
+<script>
+  /* ── Ganti sesuai project Firebase yang sama dengan app utama ── */
+  const FB_CONFIG = {
+    apiKey:            "AIzaSyAVO0KHrTunxCpWXwDfOtx6z1E-hEdudUs",
+    authDomain:        "nihonggo-5fe21.firebaseapp.com",
+    projectId:         "nihonggo-5fe21",
+    storageBucket:     "nihonggo-5fe21.firebasestorage.app",
+    messagingSenderId: "329438595163",
+    appId:             "1:329438595163:web:ce334dc89ff464a2b1977e"
+  };
+
+  /* ── Hanya email ini yang boleh masuk dashboard ── */
+  const ADMIN_EMAIL = "akuntiktokxff099@gmail.com";
+
+  firebase.initializeApp(FB_CONFIG);
+  const auth = firebase.auth();
+  const db   = firebase.firestore();
+
+  const $gate = document.getElementById('gate');
+  const $dash = document.getElementById('dash');
+  const $deniedMsg = document.getElementById('deniedMsg');
+  const $rows = document.getElementById('rows');
+  const $search = document.getElementById('search');
+  const $whoami = document.getElementById('whoami');
+
+  let allUsers = [];
+
+  document.getElementById('btnLogin').onclick = function(){
+    const provider = new firebase.auth.GoogleAuthProvider();
+    auth.signInWithPopup(provider).catch(function(e){
+      $deniedMsg.style.display = 'block';
+      $deniedMsg.textContent = 'Gagal masuk: ' + e.message;
+    });
+  };
+
+  document.getElementById('btnLogout').onclick = function(){
+    auth.signOut();
+  };
+
+  auth.onAuthStateChanged(function(user){
+    if (!user) {
+      $gate.style.display = 'flex';
+      $dash.style.display = 'none';
+      return;
+    }
+    if (user.email !== ADMIN_EMAIL) {
+      $gate.style.display = 'flex';
+      $dash.style.display = 'none';
+      $deniedMsg.style.display = 'block';
+      $deniedMsg.textContent = 'Akun "' + user.email + '" bukan akun admin. Masuk pakai akun yang terdaftar sebagai admin.';
+      auth.signOut();
+      return;
+    }
+    $gate.style.display = 'none';
+    $dash.style.display = 'block';
+    $whoami.textContent = user.email;
+    loadUsers();
+  });
+
+  function loadUsers(){
+    $rows.innerHTML = '<tr><td colspan="5" class="loading">Memuat data user...</td></tr>';
+    db.collectionGroup('account').get().then(function(snap){
+      allUsers = [];
+      snap.forEach(function(doc){
+        if (doc.id !== 'info') return;
+        const uid = doc.ref.parent.parent.id;
+        allUsers.push({ uid: uid, ref: doc.ref, data: doc.data() });
+      });
+      allUsers.sort(function(a,b){
+        const ta = a.data.lastActive && a.data.lastActive.toMillis ? a.data.lastActive.toMillis() : 0;
+        const tb = b.data.lastActive && b.data.lastActive.toMillis ? b.data.lastActive.toMillis() : 0;
+        return tb - ta;
+      });
+      renderRows(allUsers);
+      renderStats(allUsers);
+    }).catch(function(e){
+      $rows.innerHTML = '<tr><td colspan="5" class="empty">Gagal memuat: ' + e.message + '</td></tr>';
+    });
+  }
+
+  function renderStats(list){
+    const premiumCount = list.filter(function(u){ return u.data.premium === true; }).length;
+    document.getElementById('statTotal').textContent = list.length;
+    document.getElementById('statPremium').textContent = premiumCount;
+    document.getElementById('statFree').textContent = list.length - premiumCount;
+  }
+
+  function renderRows(list){
+    if (!list.length) {
+      $rows.innerHTML = '<tr><td colspan="5" class="empty">Belum ada user.</td></tr>';
+      return;
+    }
+    $rows.innerHTML = list.map(function(u){
+      const d = u.data;
+      const isPremium = d.premium === true;
+      const lastActive = d.lastActive && d.lastActive.toDate ? d.lastActive.toDate().toLocaleString('id-ID') : '—';
+      const joined = d.joinDate || '—';
+      const name = d.displayName || '(tanpa nama)';
+      const email = d.email || '—';
+      return (
+        '<tr data-uid="' + u.uid + '">' +
+          '<td><div class="u-name">' + escapeHtml(name) + '</div><div class="u-email">' + escapeHtml(email) + '</div></td>' +
+          '<td>' + lastActive + '</td>' +
+          '<td>' + joined + '</td>' +
+          '<td><span class="badge ' + (isPremium ? 'on' : 'off') + '">' + (isPremium ? 'Premium' : 'Free') + '</span></td>' +
+          '<td><button class="toggle-btn ' + (isPremium ? 'on-action' : 'off-action') + '" onclick="togglePremium(\'' + u.uid + '\')">' +
+            (isPremium ? 'Cabut premium' : 'Kasih premium') +
+          '</button></td>' +
+        '</tr>'
+      );
+    }).join('');
+  }
+
+  function togglePremium(uid){
+    const entry = allUsers.find(function(u){ return u.uid === uid; });
+    if (!entry) return;
+    const next = !(entry.data.premium === true);
+    const payload = { premium: next };
+    if (next) payload.premiumDate = new Date().toISOString().slice(0, 10);
+    entry.ref.set(payload, { merge: true }).then(function(){
+      entry.data.premium = next;
+      if (next) entry.data.premiumDate = payload.premiumDate;
+      renderRows(filteredList());
+      renderStats(allUsers);
+    }).catch(function(e){
+      alert('Gagal update: ' + e.message);
+    });
+  }
+  window.togglePremium = togglePremium;
+
+  function filteredList(){
+    const q = $search.value.trim().toLowerCase();
+    if (!q) return allUsers;
+    return allUsers.filter(function(u){
+      const name = (u.data.displayName || '').toLowerCase();
+      const email = (u.data.email || '').toLowerCase();
+      return name.indexOf(q) !== -1 || email.indexOf(q) !== -1;
+    });
+  }
+
+  $search.addEventListener('input', function(){
+    renderRows(filteredList());
+  });
+
+  function escapeHtml(s){
+    return String(s).replace(/[&<>"']/g, function(c){
+      return ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c];
+    });
+  }
+</script>
+</body>
+</html>
